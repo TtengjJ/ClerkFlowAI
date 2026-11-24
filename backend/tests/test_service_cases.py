@@ -7,7 +7,7 @@ from sqlalchemy import select
 from app.core.database import SessionLocal
 from app.main import app
 from app.models import Ticket
-from app.services.service_cases import conversation_case_type
+from app.services.dialogue.service_cases import conversation_case_type
 
 
 @pytest.mark.parametrize("message", [

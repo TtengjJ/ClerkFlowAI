@@ -10,7 +10,7 @@ from rq.exceptions import NoSuchJobError
 from rq.job import Job
 
 from app.core.config import Settings, get_settings
-from app.services.security import redact_text
+from app.services.identity.security import redact_text
 
 
 TERMINAL_TASK_STATUSES = {"finished", "failed", "stopped", "canceled"}

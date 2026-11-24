@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.services.llm import LLMService
+from app.services.orchestration.llm import LLMService
 from tests.test_promotion_faq import faq_shop, query, details, assert_no_write
 
 
@@ -25,7 +25,7 @@ FAQ_CASES = [
     ("如何申请退款", "如何申请退款", False),
 ])
 def test_general_instructions_do_not_hide_an_existing_refund_request(subject, message, expected):
-    from app.services.reply_validation import requests_money_operation
+    from app.services.dialogue.reply_validation import requests_money_operation
     assert requests_money_operation({"subject": subject, "message": message}) is expected
 
 
@@ -130,7 +130,7 @@ def test_live_business_queries_are_not_replaced_with_static_faq(faq_shop, messag
 def test_disabled_or_foreign_workspace_faq_does_not_override_other_sources(faq_shop, monkeypatch):
     from uuid import uuid4
     from app.core.database import SessionLocal
-    from app.services.manual_faq import match_manual_faq
+    from app.services.knowledge.manual_faq import match_manual_faq
     client, create = faq_shop
     document = create(title="怎么查看订单进度", content="点击“我的订单”即可查看。")
     with SessionLocal() as session:

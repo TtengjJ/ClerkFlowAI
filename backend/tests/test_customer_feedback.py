@@ -7,8 +7,8 @@ from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.main import app
 from app.models import Account, Ticket
-from app.services.auth import PASSWORDS
-from app.services.workflow import ticket_customer_feedback
+from app.services.identity.auth import PASSWORDS
+from app.services.orchestration.workflow import ticket_customer_feedback
 
 
 @pytest.mark.parametrize("resolved", [True, False])

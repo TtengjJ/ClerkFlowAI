@@ -12,7 +12,7 @@ from app.core.database import SessionLocal
 from app.core.migrations import migrate_database
 from app.main import app
 from app.models import Account, Approval, AuditEvent, ModelUsage, QuestionRoute, Ticket, TicketAccess, ToolExecution, WorkflowCheckpoint
-from app.services.auth import PASSWORDS
+from app.services.identity.auth import PASSWORDS
 
 
 PASSWORD = "Fixture-Chat-Deletion-2026!"

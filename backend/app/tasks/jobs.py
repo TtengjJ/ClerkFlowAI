@@ -14,10 +14,10 @@ from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.core.observability import flush_tracing, get_tracer
 from app.models import KnowledgeAccess, KnowledgeDocument, Ticket
-from app.services.embeddings import EmbeddingService
-from app.services.security import redact_text
-from app.services.retrieval import invalidate_retrieval_cache
-from app.services.workflow import WorkflowService
+from app.services.knowledge.embeddings import EmbeddingService
+from app.services.identity.security import redact_text
+from app.services.knowledge.retrieval import invalidate_retrieval_cache
+from app.services.orchestration.workflow import WorkflowService
 from app.tasks.service import update_current_task
 
 
@@ -121,7 +121,7 @@ def import_knowledge_job(documents: list[dict[str, Any]], workspace_id: str | No
                 update_current_task(94, "persisting", "正在提交知识文档与向量")
                 session.commit()
                 if embeddings.provider == "fastembed":
-                    from app.services.knowledge_index import ensure_semantic_index
+                    from app.services.knowledge.knowledge_index import ensure_semantic_index
 
                     ensure_semantic_index(session, embeddings)
             invalidate_retrieval_cache()

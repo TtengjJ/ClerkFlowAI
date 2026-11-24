@@ -2,9 +2,9 @@
 import re
 from sqlalchemy import select
 from app.models import Product, StoreOrder
-from app.services.store import STATUS_LABELS, shipping_days
-from app.services.promotion_intent import campaign_names, normalize_campaign_names, promotion_context
-from app.services.business_questions import is_guidance_question
+from app.services.shop.store import STATUS_LABELS, shipping_days
+from app.services.shop.promotion_intent import campaign_names, normalize_campaign_names, promotion_context
+from app.services.dialogue.business_questions import is_guidance_question
 
 PRODUCT_DETAIL_WORDS = re.compile(
     r"是(?:什么|啥)|(?:什么|啥)(?:东西|商品|产品)|介绍|说说|讲讲|解释|详情|详细|具体|"
@@ -139,7 +139,7 @@ def needs_order_context(ticket):
 
 
 def handoff_reasons(ticket, conversation, context):
-    from app.services.reply_validation import requests_money_operation
+    from app.services.dialogue.reply_validation import requests_money_operation
     latest = ticket.get("message", "")
     reasons = []
     if requests_money_operation(ticket) or (re.search(r"退款|退货|退钱", latest) and not re.search(r"政策|条件|规定|是否支持|规则|限制", latest) and not is_guidance_question(latest)):
@@ -258,7 +258,7 @@ def campaign_title_faq(session, workspace_id, question):
     Keep this separate from semantic retrieval confidence and recheck canonical data.
     """
     from app.models import KnowledgeDocument
-    from app.services.auth import knowledge_scope
+    from app.services.identity.auth import knowledge_scope
 
     names = campaign_names(question)
     if len(names) > 1:
@@ -287,8 +287,8 @@ def promotion_faq_citation(session, workspace_id, citations, rag_status, questio
     """Use a reliable, enabled, in-scope promotion FAQ, never an unrelated coupon mention."""
     from app.core.config import get_settings
     from app.models import KnowledgeDocument
-    from app.services.auth import knowledge_scope
-    from app.services.security import SecurityService, redact_text
+    from app.services.identity.auth import knowledge_scope
+    from app.services.identity.security import SecurityService, redact_text
 
     if not rag_status.get("reliable"):
         return None
@@ -323,7 +323,7 @@ def promotion_information_reply(policy, faq=None):
     """Prefer a verified knowledge answer; only use 'unknown' when there is no usable FAQ."""
     from app.schemas import ResolutionResult
     if faq:
-        from app.services.customer_reply import direct_faq_reply
+        from app.services.dialogue.customer_reply import direct_faq_reply
         reply = direct_faq_reply(faq["snippet"])
         return ResolutionResult(recommended_action="依据商家优惠知识回复咨询",
                                 rationale=f"采用已启用且达到检索阈值的知识文档：{faq['title']}（{faq['source']}）；仅说明规则，不执行发券",

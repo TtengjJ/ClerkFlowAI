@@ -9,8 +9,8 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings, get_settings
 from app.core.observability import get_tracer, record_error, safe_payload, set_span_attributes
 from app.models import Approval, AuditEvent, Ticket, ToolExecution, utc_now
-from app.services.commerce import CommerceGateway
-from app.services.auth import current_actor
+from app.services.shop.commerce import CommerceGateway
+from app.services.identity.auth import current_actor
 from app.tools.authorization import canonical_argument_hash, create_approval_token
 from app.tools.contracts import (
     ToolKind,
@@ -203,7 +203,7 @@ class ToolExecutionService:
 
         execution.result = result
         if tool_name == "execute_refund" and result.get("success"):
-            from app.services.store import record_refund
+            from app.services.shop.store import record_refund
             record_refund(self.session, validated["order_id"], validated["amount"], f"refund:{execution.id}")
         execution.status = "completed"
         execution.completed_at = utc_now()

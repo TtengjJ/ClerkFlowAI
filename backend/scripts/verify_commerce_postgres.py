@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import inspect
 from app.main import app
 from app.core.database import engine
-from app.services.numbering import next_number
+from app.services.shop.numbering import next_number
 
 
 def verify():

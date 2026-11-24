@@ -2,9 +2,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.services.promotion_intent import campaign_names, is_promotion_question, promotion_context
-from app.services.retrieval_query import build_retrieval_query
-from app.services.shop_assistant import shop_context
+from app.services.shop.promotion_intent import campaign_names, is_promotion_question, promotion_context
+from app.services.knowledge.retrieval_query import build_retrieval_query
+from app.services.shop.shop_assistant import shop_context
 
 
 @pytest.mark.parametrize("message,name", [("双11活动", "双十一"), ("双十一", "双十一"),

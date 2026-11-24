@@ -2,8 +2,8 @@ from fastapi.testclient import TestClient
 
 from app.core.config import Settings
 from app.main import app
-from app.services.llm import LLMService
-from app.services.performance import PerformanceRegistry, latency_summary, percentile
+from app.services.orchestration.llm import LLMService
+from app.services.ops.performance import PerformanceRegistry, latency_summary, percentile
 
 
 def test_percentiles_and_latency_summary_use_nearest_rank():

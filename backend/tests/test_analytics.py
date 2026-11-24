@@ -1,6 +1,6 @@
 from datetime import date, datetime, timezone
 
-from app.services.analytics import build_activity_trend
+from app.services.ops.analytics import build_activity_trend
 
 
 def test_activity_trend_uses_real_dates_and_distinct_tickets():

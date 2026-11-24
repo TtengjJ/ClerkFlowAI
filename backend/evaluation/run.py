@@ -152,10 +152,10 @@ async def run_suite(cases: list[EvaluationCase], *, live=None, progress=None) ->
         new_id,
         utc_now,
     )
-    from app.services.commerce import CommerceGateway
-    from app.services.seed import seed_database
-    from app.services.workflow import WorkflowService
-    from app.services.embeddings import EmbeddingService
+    from app.services.shop.commerce import CommerceGateway
+    from app.services.knowledge.seed import seed_database
+    from app.services.orchestration.workflow import WorkflowService
+    from app.services.knowledge.embeddings import EmbeddingService
     from evaluation.fixtures import prepare_case, business_checks, fixture_snapshot
 
     get_settings.cache_clear()

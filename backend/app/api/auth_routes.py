@@ -10,9 +10,9 @@ from sqlalchemy.exc import IntegrityError
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.models import Account, LoginAttempt, LoginSession, utc_now
-from app.services.auth import (COOKIE_NAME, PASSWORDS, DUMMY_HASH, authenticate, check_csrf, check_login_rate,
+from app.services.identity.auth import (COOKIE_NAME, PASSWORDS, DUMMY_HASH, authenticate, check_csrf, check_login_rate,
                                check_origin, normalize_username, validate_password, validate_registration_password, ROLES)
-from app.services.security import redact_text
+from app.services.identity.security import redact_text
 
 router = APIRouter(prefix="/auth", tags=["accounts"])
 

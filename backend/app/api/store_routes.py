@@ -5,8 +5,8 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.models import Product
 from app.schemas import ProductInput, OrderCreate, OrderAction
-from app.services.auth import authorize_request, current_actor, require_role
-from app.services.store import product_view, validate_image, order_scope, order_view, get_order, create_order, transition, cents
+from app.services.identity.auth import authorize_request, current_actor, require_role
+from app.services.shop.store import product_view, validate_image, order_scope, order_view, get_order, create_order, transition, cents
 from app.models import StoreOrder
 
 router = APIRouter(dependencies=[Depends(authorize_request)], tags=["store"])

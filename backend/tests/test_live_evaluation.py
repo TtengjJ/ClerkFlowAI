@@ -9,7 +9,7 @@ from unittest.mock import Mock
 import pytest
 
 from app.core.config import Settings
-from app.services.llm import LLMService
+from app.services.orchestration.llm import LLMService
 from evaluation.live import (
     EvaluationLLM, LiveCallError, LiveRun, StrictModelFailure,
     evaluation_settings, public_config, summarize_calls,

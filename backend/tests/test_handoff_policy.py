@@ -4,9 +4,9 @@ from sqlalchemy.orm import Session
 
 from app.core.database import Base
 from app.models import KnowledgeDocument
-from app.services.embeddings import EmbeddingService
-from app.services.seed import RISK_POLICY_CONTENT, seed_database
-from app.services.shop_assistant import handoff_reasons
+from app.services.knowledge.embeddings import EmbeddingService
+from app.services.knowledge.seed import RISK_POLICY_CONTENT, seed_database
+from app.services.shop.shop_assistant import handoff_reasons
 
 
 @pytest.mark.parametrize("turns", [6, 10, 100, 500])

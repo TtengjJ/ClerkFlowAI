@@ -84,7 +84,7 @@ def check_reply_evidence(ticket, context, citations, draft):
 
 
 def safe_review_reply(ticket=None):
-    from app.services.customer_reply import human_handoff_reply
+    from app.services.dialogue.customer_reply import human_handoff_reply
 
     reply = human_handoff_reply()
     # A nicer fallback must not hide the nature of a completed non-real-money operation.

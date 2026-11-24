@@ -195,7 +195,7 @@ def _has_complete_cost(item: dict) -> bool:
 
 def build_performance_report(session: Session) -> dict:
     settings = get_settings()
-    from app.services.auth import ticket_scope
+    from app.services.identity.auth import ticket_scope
     tickets = list(session.scalars(select(Ticket).where(ticket_scope())).all())
     ids = [ticket.id for ticket in tickets]
     ledger = list(session.scalars(select(ModelUsage).where(ModelUsage.ticket_id.in_(ids))).all())
@@ -236,7 +236,7 @@ def build_performance_report(session: Session) -> dict:
         if ticket.status != "resolved" or not confirmation.get("resolved") or not confirmation.get("confirmed_at"):
             continue
         try:
-            from app.services.metering import utc
+            from app.services.orchestration.metering import utc
             duration = (utc(datetime.fromisoformat(confirmation["confirmed_at"])) - utc(ticket.created_at)).total_seconds() * 1000
             if duration >= 0:
                 customer_cycle.append(duration)

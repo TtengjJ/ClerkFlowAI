@@ -2,7 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Approval, KnowledgeDocument, Ticket
-from app.services.embeddings import EmbeddingService
+from app.services.knowledge.embeddings import EmbeddingService
 
 
 RISK_POLICY_CONTENT = (
@@ -167,7 +167,7 @@ def seed_database(session: Session) -> None:
 
     session.commit()
     if rule_upgraded:
-        from app.services.retrieval import invalidate_retrieval_cache
+        from app.services.knowledge.retrieval import invalidate_retrieval_cache
         invalidate_retrieval_cache()
 
 

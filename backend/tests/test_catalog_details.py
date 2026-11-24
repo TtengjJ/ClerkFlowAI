@@ -8,9 +8,9 @@ from sqlalchemy.orm import Session
 from app.core.database import Base
 from app.main import app
 from app.models import Product
-from app.services.llm import LLMService
-from app.services.retrieval import RetrievalService
-from app.services.shop_assistant import catalog_details_reply, handoff_reasons, shop_context
+from app.services.orchestration.llm import LLMService
+from app.services.knowledge.retrieval import RetrievalService
+from app.services.shop.shop_assistant import catalog_details_reply, handoff_reasons, shop_context
 
 
 @pytest.fixture

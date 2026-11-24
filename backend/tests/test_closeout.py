@@ -11,13 +11,13 @@ from app.core.database import SessionLocal
 from app.main import app
 from app.models import Approval, KnowledgeDocument, KnowledgeEmbedding, Ticket
 from app.schemas import ResolutionResult
-from app.services.llm import LLMService
-from app.services.commerce import CommerceGateway
-from app.services.embeddings import EmbeddingService
-from app.services.knowledge_index import ensure_semantic_index
-from app.services.reply_validation import check_draft_facts, extract_order_identifier, requests_money_operation
-from app.services.retrieval_query import build_retrieval_query
-from app.services.tool_execution import ToolBusinessRuleError, ToolExecutionService
+from app.services.orchestration.llm import LLMService
+from app.services.shop.commerce import CommerceGateway
+from app.services.knowledge.embeddings import EmbeddingService
+from app.services.knowledge.knowledge_index import ensure_semantic_index
+from app.services.dialogue.reply_validation import check_draft_facts, extract_order_identifier, requests_money_operation
+from app.services.knowledge.retrieval_query import build_retrieval_query
+from app.services.shop.tool_execution import ToolBusinessRuleError, ToolExecutionService
 from app.core import observability
 from app.tasks import jobs
 from evaluation.run import load_cases, validate_dataset

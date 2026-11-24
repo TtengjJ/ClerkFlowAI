@@ -9,10 +9,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.services.intent import classify_support_intent
-from app.services.reply_validation import requests_money_operation
-from app.services.retrieval_query import build_retrieval_query
-from app.services.shop_assistant import handoff_reasons
+from app.services.dialogue.intent import classify_support_intent
+from app.services.dialogue.reply_validation import requests_money_operation
+from app.services.knowledge.retrieval_query import build_retrieval_query
+from app.services.shop.shop_assistant import handoff_reasons
 from evaluation.run import load_cases
 
 

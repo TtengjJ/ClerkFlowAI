@@ -9,7 +9,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse, Response
 
 from app.core.config import Settings, get_settings
-from app.services.performance import PerformanceRegistry, get_performance_registry
+from app.services.ops.performance import PerformanceRegistry, get_performance_registry
 
 
 class PerformanceMiddleware(BaseHTTPMiddleware):

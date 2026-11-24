@@ -64,7 +64,7 @@ class Ticket(Base):
 
     @property
     def case_type(self) -> str:
-        from app.services.service_cases import conversation_case_type
+        from app.services.dialogue.service_cases import conversation_case_type
         return conversation_case_type(self)
 
 

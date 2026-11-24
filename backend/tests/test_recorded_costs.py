@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import Base
 from app.models import ModelUsage, Ticket
-from app.services.performance import build_performance_report
+from app.services.ops.performance import build_performance_report
 
 
 def add_usage(session, ticket, cost, **overrides):

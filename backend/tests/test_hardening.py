@@ -7,8 +7,8 @@ from sqlalchemy import create_engine, text, select
 from sqlalchemy.orm import Session
 from app.core.config import Settings
 from app.core.migrations import migrate_database
-from app.services.costs import estimate_cost
-from app.services.reply_guard import check_reply_evidence
+from app.services.orchestration.costs import estimate_cost
+from app.services.dialogue.reply_guard import check_reply_evidence
 from app.models import Ticket, ModelUsage, WorkflowRun, utc_now
 from app.core.database import Base
 
@@ -72,7 +72,7 @@ def test_migration_adopts_legacy_data_and_is_repeatable(tmp_path):
 
 
 def test_ledger_survives_restart_and_counts_every_attempt(tmp_path, monkeypatch):
-    from app.services.performance import build_performance_report
+    from app.services.ops.performance import build_performance_report
     from app.core.config import get_settings
     engine = create_engine(f"sqlite:///{(tmp_path/'ledger.db').as_posix()}")
     Base.metadata.create_all(engine)
@@ -101,7 +101,7 @@ def test_ledger_survives_restart_and_counts_every_attempt(tmp_path, monkeypatch)
 
 
 def test_paid_parse_failure_retry_is_also_counted(monkeypatch):
-    from app.services.llm import LLMService
+    from app.services.orchestration.llm import LLMService
     from app.schemas import TriageResult
     settings = Settings(_env_file=None, app_env="test", agent_mode="deepseek", deepseek_api_key="fake",
                         model_max_retries=1, retry_backoff_seconds=0)

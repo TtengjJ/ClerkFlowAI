@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
 
-from app.services.performance import latency_summary
+from app.services.ops.performance import latency_summary
 CLIENT = None
 
 

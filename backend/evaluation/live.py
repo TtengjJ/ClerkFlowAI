@@ -13,7 +13,7 @@ from dotenv import dotenv_values
 
 from app.core.config import BACKEND_DIR, Settings
 from app.core.observability import safe_error_message
-from app.services.llm import LLMService
+from app.services.orchestration.llm import LLMService
 
 
 LIVE_CONFIG_FIELDS = {
@@ -169,7 +169,7 @@ class EvaluationLLM(LLMService):
             record["status_code"] = status_code
             raise LiveCallError(record["error"], status_code) from None
         finally:
-            from app.services.costs import estimate_cost
+            from app.services.orchestration.costs import estimate_cost
             usage_known = self._last_usage_available
             record.update(
                 response_id=self._last_response_id, response_model=self._last_response_model,

@@ -6,9 +6,9 @@ from fastapi.testclient import TestClient
 from app.core.config import Settings
 from app.core.database import SessionLocal, init_db
 from app.main import app
-from app.services.commerce import CommerceGateway
-from app.services.retrieval import RetrievalService
-from app.services.seed import seed_database
+from app.services.shop.commerce import CommerceGateway
+from app.services.knowledge.retrieval import RetrievalService
+from app.services.knowledge.seed import seed_database
 from mcp_server.server import get_order_context
 
 

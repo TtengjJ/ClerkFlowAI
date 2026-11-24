@@ -5,8 +5,8 @@ from sqlalchemy import select
 from app.core.database import SessionLocal
 from app.main import app
 from app.models import ToolExecution
-from app.services.llm import LLMService
-from app.services.retrieval import RetrievalService
+from app.services.orchestration.llm import LLMService
+from app.services.knowledge.retrieval import RetrievalService
 
 
 def no_promotion_policy(monkeypatch):
@@ -100,5 +100,5 @@ def test_promotion_information_gap_does_not_handoff_by_turn_count(monkeypatch):
 
 
 def test_coupon_issuing_policy_question_does_not_request_a_write():
-    from app.services.shop_assistant import handoff_reasons
+    from app.services.shop.shop_assistant import handoff_reasons
     assert handoff_reasons({"message":"请问发放优惠券有什么条件"}, [], {}) == []

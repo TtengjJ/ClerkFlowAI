@@ -8,13 +8,13 @@ from fastapi.testclient import TestClient
 from app.core.config import Settings
 from app.main import app
 from app.schemas import DraftRewriteResult, ResolutionResult
-from app.services.customer_reply import (
+from app.services.dialogue.customer_reply import (
     CUSTOMER_REPLY_INSTRUCTION, direct_faq_reply, human_handoff_reply, uses_customer_language,
 )
-from app.services.llm import LLMService
-from app.services.reply_guard import NON_REAL_FUNDS_NOTICE, safe_review_reply
-from app.services.reply_validation import check_draft_facts
-from app.services.shop_assistant import demo_shop_reply, promotion_information_reply, unavailable_catalog_plan_reply
+from app.services.orchestration.llm import LLMService
+from app.services.dialogue.reply_guard import NON_REAL_FUNDS_NOTICE, safe_review_reply
+from app.services.dialogue.reply_validation import check_draft_facts
+from app.services.shop.shop_assistant import demo_shop_reply, promotion_information_reply, unavailable_catalog_plan_reply
 from evaluation.run import _expected_outcome_matches, load_cases
 
 

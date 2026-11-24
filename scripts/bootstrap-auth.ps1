@@ -11,7 +11,7 @@ function New-PrivateSecret {
     return [Convert]::ToBase64String($buffer).TrimEnd('=').Replace('+','-').Replace('/','_')
 }
 $accounts = @(
-    @{username='admin'; display_name='管理员'; role='admin'; password=(New-PrivateSecret)}
+    @{username='admin'; display_name='Admin'; role='admin'; password=(New-PrivateSecret)}
 )
 $accountJson = ConvertTo-Json -InputObject $accounts -Compress
 $content = "# PRIVATE: local initial credentials; never upload or paste this file.`nAUTH_BOOTSTRAP_USERS='$accountJson'`nTOOL_APPROVAL_SECRET=$(New-PrivateSecret)`n"

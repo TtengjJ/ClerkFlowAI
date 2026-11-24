@@ -8,9 +8,9 @@ from app.core.database import SessionLocal
 from app.main import app
 from app.models import ToolExecution
 from app.schemas import Citation
-from app.services.llm import LLMService
-from app.services.retrieval import RetrievalService
-from app.services.shop_assistant import promotion_faq_citation
+from app.services.orchestration.llm import LLMService
+from app.services.knowledge.retrieval import RetrievalService
+from app.services.shop.shop_assistant import promotion_faq_citation
 
 
 @pytest.fixture
@@ -272,7 +272,7 @@ def test_configured_campaign_title_is_independent_of_vector_threshold_and_is_aud
 
 
 def test_campaign_title_matching_rechecks_workspace_enablement_and_document_security(faq_shop, monkeypatch):
-    from app.services.shop_assistant import campaign_title_faq
+    from app.services.shop.shop_assistant import campaign_title_faq
     client, create = faq_shop
     document = create(title="双十一活动", content="活动安排暂未公布，具体规则以店铺后续公告为准。")
     with SessionLocal() as session:

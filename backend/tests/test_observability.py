@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.core.config import Settings
 from app.core.observability import get_tracer, safe_payload, traced_agent_node
-from app.services.llm import LLMService
+from app.services.orchestration.llm import LLMService
 from app.main import app
 
 

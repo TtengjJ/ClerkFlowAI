@@ -11,9 +11,9 @@ from sqlalchemy.orm import Session
 from app.main import app
 from app.core.database import Base, SessionLocal
 from app.models import Ticket, QuestionRoute
-from app.services.llm import LLMService
-from app.services.numbering import next_number
-from app.services.retrieval import RetrievalService
+from app.services.orchestration.llm import LLMService
+from app.services.shop.numbering import next_number
+from app.services.knowledge.retrieval import RetrievalService
 
 
 def question(client, text, order=None, amount=None):
@@ -151,7 +151,7 @@ def test_manual_faq_disable_enable_changes_retrieval():
 
 
 def test_failed_model_path_preserves_question_and_routes_to_human(monkeypatch):
-    from app.services.workflow import WorkflowService
+    from app.services.orchestration.workflow import WorkflowService
     async def broken(*args, **kwargs): raise RuntimeError("模拟工作流故障")
     monkeypatch.setattr(WorkflowService, "analyze", broken)
     with TestClient(app) as client:
@@ -204,7 +204,7 @@ def test_question_api_counts_include_failed_model_attempts_without_paid_calls(mo
 def test_concurrent_followups_do_not_overwrite_dialogue(monkeypatch):
     import asyncio
     from threading import Barrier
-    from app.services.workflow import WorkflowService
+    from app.services.orchestration.workflow import WorkflowService
     original = WorkflowService.analyze
     async def delayed(self, ticket, *args, **kwargs):
         await asyncio.sleep(.15)

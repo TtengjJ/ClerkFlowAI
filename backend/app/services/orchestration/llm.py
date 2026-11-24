@@ -13,8 +13,8 @@ from app.core.config import Settings, get_settings
 from app.core.observability import get_tracer, safe_error_message, set_span_attributes
 from app.schemas import DraftRewriteResult, ResolutionResult, TriageResult
 from uuid import uuid4
-from app.services.costs import estimate_cost
-from app.services.customer_reply import CUSTOMER_REPLY_INSTRUCTION
+from app.services.orchestration.costs import estimate_cost
+from app.services.dialogue.customer_reply import CUSTOMER_REPLY_INSTRUCTION
 
 
 logger = logging.getLogger(__name__)
@@ -513,7 +513,7 @@ class LLMService:
 
     @staticmethod
     def _demo_triage(subject: str, message: str) -> TriageResult:
-        from app.services.intent import classify_support_intent, customer_messages
+        from app.services.dialogue.intent import classify_support_intent, customer_messages
 
         text = customer_messages(message)[-1].lower()
         category = classify_support_intent(subject, message)
@@ -530,12 +530,12 @@ class LLMService:
 
     @staticmethod
     def _demo_resolution(ticket: dict, customer: dict, policy: dict) -> ResolutionResult:
-        from app.services.shop_assistant import demo_shop_reply
+        from app.services.shop.shop_assistant import demo_shop_reply
         shop_reply = demo_shop_reply(ticket, customer, policy)
         if shop_reply:
             return shop_reply
         category = ticket.get("category") or "other"
-        from app.services.reply_validation import requests_money_operation
+        from app.services.dialogue.reply_validation import requests_money_operation
 
         amount = float(ticket.get("amount") or customer.get("order_amount") or 0)
         if category == "refund":

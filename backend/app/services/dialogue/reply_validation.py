@@ -2,9 +2,9 @@
 
 import re
 
-from app.services.reply_guard import has_funds_disclosure
-from app.services.customer_reply import uses_customer_language
-from app.services.business_questions import is_guidance_question
+from app.services.dialogue.reply_guard import has_funds_disclosure
+from app.services.dialogue.customer_reply import uses_customer_language
+from app.services.dialogue.business_questions import is_guidance_question
 
 
 def requests_money_operation(ticket: dict) -> bool:
@@ -78,6 +78,6 @@ def check_draft_facts(ticket: dict, context: dict, policy: dict, resolution: dic
         ),
     }
     if citations is not None:
-        from app.services.reply_guard import check_reply_evidence
+        from app.services.dialogue.reply_guard import check_reply_evidence
         checks.update(check_reply_evidence(ticket, context, citations, draft))
     return checks

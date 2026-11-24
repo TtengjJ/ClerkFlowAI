@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from app.core.database import SessionLocal
 from app.main import app
 from app.models import Approval, Ticket, ToolExecution, utc_now
-from app.services.commerce import CommerceGateway
+from app.services.shop.commerce import CommerceGateway
 from app.tools.authorization import ApprovalTokenError
 from app.tools.contracts import ToolPermission, ToolPermissionError, validate_tool_call
 

@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import Base
 from app.models import Ticket, Product, StoreOrder, PaymentLedger, QuestionRoute, ModelUsage, Account, KnowledgeDocument
-from app.services.seed import seed_database
+from app.services.knowledge.seed import seed_database
 
 
 @pytest.mark.parametrize("starts", [1, 2])

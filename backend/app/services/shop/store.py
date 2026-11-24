@@ -9,8 +9,8 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.models import Product, StoreOrder, OrderEvent, PaymentLedger, utc_now
-from app.services.auth import current_actor
-from app.services.numbering import next_number
+from app.services.identity.auth import current_actor
+from app.services.shop.numbering import next_number
 
 STATUS_LABELS = {"pending_payment": "待支付", "paid": "已支付", "in_transit": "未送达",
                  "delivered": "已送达", "signed": "已签收", "cancelled": "已取消"}

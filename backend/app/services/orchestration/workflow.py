@@ -1,3 +1,13 @@
+"""客服 Agent 工作流的「跑图 + 落库」层。
+
+跟 question_routing.py 的分工：
+  - question_routing：这一轮客户提问走自动回复还是转人工（对外结果）
+  - 本文件：真正拉起 LangGraph、落 Checkpoint、写 ticket.assessment、挂审批单
+
+核心入口就两个：
+  - analyze()              ：从头（或续跑 running 断点）跑一轮分析
+  - resume_after_approval()：人工点了同意/驳回后，把图从中断处唤醒继续跑
+"""
 from datetime import datetime, timezone
 from time import perf_counter
 from uuid import uuid4
@@ -9,11 +19,11 @@ from sqlalchemy.orm import Session
 from app.agents.graph import build_support_graph
 from app.models import Approval, AuditEvent, Ticket, TicketAccess, ToolExecution, WorkflowCheckpoint, utc_now
 from app.schemas import Citation, CustomerFeedbackOut, TicketDetail
-from app.services.checkpoint import SQLAlchemyCheckpointSaver
-from app.services.confidence import calculate_confidence
+from app.services.orchestration.checkpoint import SQLAlchemyCheckpointSaver
+from app.services.orchestration.confidence import calculate_confidence
 from app.core.observability import current_trace_id, trace_url, traced_workflow
-from app.services.security import redact_conversation, redact_text
-from app.services.metering import meter_workflow
+from app.services.identity.security import redact_conversation, redact_text
+from app.services.orchestration.metering import meter_workflow
 
 
 class WorkflowService:
@@ -24,25 +34,37 @@ class WorkflowService:
         graph_dependencies: dict | None = None,
     ) -> None:
         self.session = session
+        # 测试或特殊场景可注入假依赖（假 LLM / 假工具），生产一般为空
         self.graph_dependencies = graph_dependencies or {}
+        # question_routing 会把本轮 QuestionRoute.request_time 灌进来，方便按时间窗对账
         self.submitted_at = None
         self.task_id = None
 
     @traced_workflow("analyze")
     @meter_workflow("analyze")
     async def analyze(self, ticket: Ticket) -> TicketDetail:
+        """跑一轮完整（或续跑）客服图，结果写回 ticket + checkpoint。
+
+        三种开局：
+          1) 已在 waiting_approval → 直接返回当前详情，不重跑（等真人审）
+          2) 没有 checkpoint，或状态不是 running → 开新 thread，重建 initial_state
+          3) status=running → 不重建 state，用已有 thread_id 让 checkpointer 续跑
+        """
         workflow_started = perf_counter()
         previous_assessment = dict(ticket.assessment or {})
         conversation = ticket_conversation(ticket)
+        # 进图之前先脱敏：姓名、手机号等不要进模型上下文
         safe_conversation = redact_conversation(conversation)
         checkpoint = self.session.scalar(
             select(WorkflowCheckpoint).where(WorkflowCheckpoint.ticket_id == ticket.id)
         )
+        # 已经卡在审批门：analyze 再进来也不动，避免把「等审批」冲掉
         if checkpoint and checkpoint.status == "waiting_approval":
             return ticket_to_detail(self.session, ticket)
 
         initial_state = None
         if checkpoint is None or checkpoint.status != "running":
+            # 新开一轮：换新 thread_id，清掉旧审批单，组装图的初始 state
             checkpoint = self._start_checkpoint(ticket, safe_conversation, checkpoint)
             self.session.execute(delete(Approval).where(Approval.ticket_id == ticket.id))
             self.session.commit()
@@ -59,6 +81,7 @@ class WorkflowService:
                                  if self.session.get(TicketAccess, ticket.id) else None),
                     "customer_owned": bool(self.session.get(TicketAccess, ticket.id)),
                     "handoff_active": previous_assessment.get("handoff", {}).get("active", False),
+                    # memory：给多轮对话用的「短期记忆」——原问题、最近客户话、历史反馈
                     "memory": {"original_question": safe_conversation[0].get("content", "") if safe_conversation else ticket.message,
                                "customer_turns": [m["content"] for m in safe_conversation if m.get("role") == "customer"][-20:],
                                "customer_feedback": previous_assessment.get("customer_feedback_history", [])[-10:]},
@@ -68,6 +91,7 @@ class WorkflowService:
                     "category": ticket.category,
                     "order_id": ticket.order_id,
                     "amount": ticket.amount,
+                    # 已经成功执行过的工具结果带进图，避免同一工单重复扣款/发券之类
                     "completed_operations": [
                         {"tool_name": item.tool_name, "result": item.result}
                         for item in self.session.scalars(select(ToolExecution).where(
@@ -82,6 +106,7 @@ class WorkflowService:
                 "failures": [],
                 "generation_attempt": 0,
             }
+        # status=running 时 initial_state 仍是 None：ainvoke(None, config) 会从 checkpointer 恢复
         graph = build_support_graph(
             self.session,
             checkpointer=SQLAlchemyCheckpointSaver(),
@@ -91,6 +116,7 @@ class WorkflowService:
         state = await graph.ainvoke(initial_state, config)
         snapshot = await graph.aget_state(config)
         self.session.refresh(checkpoint)
+        # LangGraph interrupt（审批门）→ 本轮不算跑完，要挂 pending_approval
         waiting_for_approval = _snapshot_has_interrupt(snapshot)
         return self._persist_state(
             ticket,
@@ -111,6 +137,11 @@ class WorkflowService:
         reviewer: str,
         note: str,
     ) -> TicketDetail:
+        """人工审批通过/驳回后，用 Command(resume=...) 把图从 interrupt 处叫醒。
+
+        decision 一般是 approve / reject，会一路传到图里的审批节点。
+        若唤醒后仍有 interrupt，说明状态机坏了，直接抛错，别假装成功。
+        """
         workflow_started = perf_counter()
         checkpoint = self.session.scalar(
             select(WorkflowCheckpoint).where(WorkflowCheckpoint.ticket_id == ticket.id)
@@ -125,6 +156,8 @@ class WorkflowService:
             **self.graph_dependencies,
         )
         config = {"configurable": {"thread_id": checkpoint.thread_id}}
+        # update：审批期间客户可能又聊了几句，把最新脱敏会话带进图
+        # resume：把审批人的决定塞回 interrupt 等待点
         state = await graph.ainvoke(
             Command(
                 update={
@@ -159,6 +192,12 @@ class WorkflowService:
         conversation: list[dict],
         checkpoint: WorkflowCheckpoint | None,
     ) -> WorkflowCheckpoint:
+        """开新一轮图执行用的 Checkpoint：换新 thread_id，旧断点信息清零。
+
+        为什么每次新开都换 thread_id？
+          LangGraph 按 thread_id 存状态；复用旧 id 会跟上次半成品缠在一起。
+          新 uuid 等于告诉 checkpointer：「这是全新一局」。
+        """
         thread_id = f"{ticket.id}:{uuid4().hex}"
         if checkpoint is None:
             checkpoint = WorkflowCheckpoint(
@@ -167,6 +206,7 @@ class WorkflowService:
             )
             self.session.add(checkpoint)
         else:
+            # 复用同一行记录，但内容整页翻新（status 可能是 completed / superseded 等）
             checkpoint.thread_id = thread_id
             checkpoint.checkpoint_id = None
             checkpoint.current_node = "START"
@@ -194,10 +234,16 @@ class WorkflowService:
         decision: str | None = None,
         workflow_duration_ms: float = 0.0,
     ) -> TicketDetail:
+        """把图跑完（或卡在审批）后的 state 刷进 ticket / Approval / AuditEvent。
+
+        这里是业务侧真正「看得见结果」的地方：
+          分类、置信度、草稿、是否要审批、handoff、可观测性……全都在这落章。
+        """
         triage = state["triage"]
         resolution = state["resolution"]
         citations = state.get("citations", [])
         model_trace = state.get("model_trace", [])
+        # 置信度不是模型嘴上说的，而是综合分诊/引用/上下文/质检算出来的
         confidence_breakdown = calculate_confidence(
             triage=triage,
             citations=citations,
@@ -207,6 +253,7 @@ class WorkflowService:
             model_trace=model_trace,
         )
         failures = state.get("failures", [])
+        # resilience：给排障看的「这轮有多坎坷」——失败次数、重试、RAG、质检重生、是否升人工
         resilience = {
             "failures": failures,
             "failure_count": len(failures),
@@ -223,7 +270,9 @@ class WorkflowService:
             ),
             "escalated_to_human": waiting_for_approval,
         }
+        # ---- 同步工单主字段（列表页能直接筛到的那些）----
         ticket.category = triage["category"]
+        # 只有工具真从店铺库查到了可用上下文，才回写 order_id，避免幻觉订单号污染主表
         if state["customer_context"].get("tool_source") == "shop_database" and state["customer_context"].get("context_available"):
             ticket.order_id = state["customer_context"].get("order_id")
         ticket.priority = triage["priority"]
@@ -234,6 +283,8 @@ class WorkflowService:
         ticket.message = redact_text(ticket.message)
         ticket.recommended_action = redact_text(resolution["recommended_action"])
         messages = ticket_conversation(ticket)
+        # 审批通过后若会话末尾已是客服回复（且不是转人工那句 ack），就别再覆盖草稿，
+        # 免得把已经发出去的话又改回「未发送草稿」语义。
         ticket.draft_response = (
             None
             if decision and previous_assessment.get("sent_response")
@@ -242,6 +293,7 @@ class WorkflowService:
             else redact_text(resolution["draft_response"])
         )
         ticket.requires_approval = resolution["requires_approval"]
+        # ---- 链路追踪：当前 trace + 历史 trace（最多留 10 个）----
         active_trace_id = current_trace_id()
         previous_observability = dict(previous_assessment.get("observability") or {})
         trace_history = list(previous_observability.get("trace_history") or [])
@@ -255,6 +307,7 @@ class WorkflowService:
             "trace_history": list(dict.fromkeys(trace_history))[-10:],
             "workflow_duration_ms": workflow_duration_ms,
         }
+        # assessment 是「这一轮分析的完整快照」；question_routing 后面会再往上面叠 conversation / handoff
         ticket.assessment = {
             "intent": triage["intent"],
             "rationale": resolution["rationale"],
@@ -279,10 +332,12 @@ class WorkflowService:
                 or state.get("conversation")
                 or ticket_conversation(ticket)
             ),
+            # 本轮卡在审批，或历史上已经 handoff 过，都算 active
             "handoff": {"active": waiting_for_approval or previous_assessment.get("handoff", {}).get("active", False),
                         "reasons": state.get("policy", {}).get("handoff_reasons", [])},
             "memory": state.get("ticket", {}).get("memory", {}),
         }
+        # 这些字段属于「已经发生过的对外事实」，分析轮不能抹掉
         for key in ("sent_response", "sent_at", "customer_feedback_history", "handoff_ack_id"):
             if previous_assessment.get(key):
                 ticket.assessment[key] = (
@@ -290,6 +345,7 @@ class WorkflowService:
                     if key == "sent_response"
                     else previous_assessment[key]
                 )
+        # 以「图是否 interrupt」为准覆盖 requires_approval（比 resolution 里的布尔更可信）
         ticket.requires_approval = waiting_for_approval
         if waiting_for_approval:
             ticket.status = "pending_approval"
@@ -298,6 +354,7 @@ class WorkflowService:
             ticket.resolution = "人工驳回，转交客服复核"
         elif decision == "approve":
             messages = ticket_conversation(ticket)
+            # 审批通过且末尾已是客服话 → 等客户；否则还在处理中
             ticket.status = (
                 "awaiting_customer"
                 if messages and messages[-1].get("role") == "support"
@@ -305,9 +362,13 @@ class WorkflowService:
             )
             ticket.resolution = resolution["recommended_action"]
         else:
+            # 普通 analyze 跑完、未挂审批
             ticket.status = "in_progress"
             ticket.resolution = resolution["recommended_action"]
 
+        # ---------- 挂/刷新审批单（只有 interrupt 时才进）----------
+        # 金额怎么定：不能光看模型有没有填 refund_amount；
+        # 要有「客户明确要退钱 + 已付款订单事实对得上 + 质检过 + 不是安全误报」才把金额写进审批。
         if waiting_for_approval:
             approval_action = resolution["recommended_action"]
             approval_amount = resolution.get("refund_amount")
@@ -353,10 +414,12 @@ class WorkflowService:
                 approval.amount = approval_amount
                 approval.risk_reason = _approval_reason(state)
 
+        # 只把「上次 audit_count 之后」的新审计条目入库，避免重复灌 AuditEvent
         state_audit = state.get("audit", [])
         for item in state_audit[checkpoint.audit_count :]:
             self.session.add(AuditEvent(ticket_id=ticket.id, **item))
         checkpoint.audit_count = len(state_audit)
+        # 落整份图状态（跳过 LangGraph 内部 __ 前缀键）
         checkpoint.state = {
             key: value
             for key, value in state.items()
@@ -375,6 +438,7 @@ class WorkflowService:
         )
         checkpoint.updated_at = utc_now()
         if waiting_for_approval:
+            # 暂停在审批门：下次只能走 resume_after_approval，analyze 会直接短路返回
             checkpoint.current_node = "approval_gate"
             checkpoint.next_node = "approval_gate"
             checkpoint.status = "waiting_approval"
@@ -399,10 +463,12 @@ class WorkflowService:
 
 
 def _snapshot_has_interrupt(snapshot) -> bool:
+    """LangGraph 快照里只要还有带 interrupts 的 task，就说明卡在人工门。"""
     return any(getattr(task, "interrupts", ()) for task in getattr(snapshot, "tasks", ()))
 
 
 def _approval_reason(state: dict) -> str:
+    """给审批单写一句人话原因：优先策略 handoff，其次安全，再次失败码，最后兜底。"""
     reasons = state.get("policy", {}).get("handoff_reasons", [])
     if reasons:
         return "；".join(reasons)
@@ -417,6 +483,7 @@ def _approval_reason(state: dict) -> str:
 
 
 def ticket_to_detail(session: Session, ticket: Ticket) -> TicketDetail:
+    """组装后台详情：工单 + 引用 + 审计时间线 + 审批单 + 会话 + 客户反馈。"""
     events = session.scalars(
         select(AuditEvent)
         .where(AuditEvent.ticket_id == ticket.id)
@@ -440,7 +507,7 @@ def ticket_to_detail(session: Session, ticket: Ticket) -> TicketDetail:
 
 
 def ticket_customer_feedback(ticket: Ticket, events: list[AuditEvent]) -> list[CustomerFeedbackOut]:
-    """Read durable confirmations, including ones superseded by further conversation."""
+    """读客户「确认处理结果」反馈；优先审计表，老数据才回落到 assessment 快照。"""
     def record(source, identifier, created_at):
         if isinstance(created_at, str):
             try:
@@ -478,6 +545,11 @@ def ticket_customer_feedback(ticket: Ticket, events: list[AuditEvent]) -> list[C
 
 
 def ticket_conversation(ticket: Ticket) -> list[dict]:
+    """取出会话消息列表。
+
+    优先用 assessment.conversation（多轮正式结构）；
+    没有的话用 ticket.message + sent_response 拼一套「老数据兼容」会话。
+    """
     assessment = ticket.assessment or {}
     stored = assessment.get("conversation")
     if stored:

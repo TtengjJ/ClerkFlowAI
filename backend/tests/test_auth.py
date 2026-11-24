@@ -8,7 +8,7 @@ from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.main import app
 from app.models import Account, TaskAccess
-from app.services.auth import PASSWORDS
+from app.services.identity.auth import PASSWORDS
 
 
 @pytest.fixture
@@ -35,14 +35,14 @@ def signup(client, prefix="customer"):
     ("𠮷先生", "𠮷先生"),
 ])
 def test_username_normalization_accepts_chinese_and_preserves_existing_ascii_rules(value, expected):
-    from app.services.auth import normalize_username
+    from app.services.identity.auth import normalize_username
     assert normalize_username(value) == expected
 
 
 @pytest.mark.parametrize("value", ["张", "", "   ", "张" * 81, "张 三", "_张三", "张三/客户", "张三😀", "张三\n用户", "<张三>"])
 def test_username_still_rejects_blank_oversized_and_unsafe_characters(value):
     from fastapi import HTTPException
-    from app.services.auth import normalize_username
+    from app.services.identity.auth import normalize_username
     with pytest.raises(HTTPException) as error:
         normalize_username(value)
     assert error.value.status_code == 422 and "中文" in error.value.detail
@@ -240,7 +240,7 @@ def test_customer_registration_still_rejects_blank_and_oversized_passwords(prote
 
 def test_staff_password_policy_is_not_relaxed_by_customer_signup_change():
     from fastapi import HTTPException
-    from app.services.auth import validate_password
+    from app.services.identity.auth import validate_password
     with pytest.raises(HTTPException) as error:
         validate_password("1")
     assert error.value.status_code == 422
@@ -371,7 +371,7 @@ def test_admin_only_can_edit_own_profile_never_other_accounts(protected):
 
 
 def test_bootstrap_creates_admin_only_and_does_not_promote_retired_accounts():
-    from app.services.auth import ensure_bootstrap_accounts
+    from app.services.identity.auth import ensure_bootstrap_accounts
     settings = get_settings()
     original = settings.auth_bootstrap_users
     suffix = uuid4().hex[:10]

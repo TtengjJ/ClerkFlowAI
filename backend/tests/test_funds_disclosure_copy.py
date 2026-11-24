@@ -1,7 +1,7 @@
 import pytest
 
-from app.services.reply_guard import NON_REAL_FUNDS_NOTICE, check_reply_evidence, has_funds_disclosure
-from app.services.reply_validation import check_draft_facts
+from app.services.dialogue.reply_guard import NON_REAL_FUNDS_NOTICE, check_reply_evidence, has_funds_disclosure
+from app.services.dialogue.reply_validation import check_draft_facts
 
 
 def completed_refund():

@@ -1,6 +1,6 @@
 import pytest
 
-from app.services.confidence import calculate_confidence
+from app.services.orchestration.confidence import calculate_confidence
 
 
 def test_weighted_confidence_and_fallback_penalties():

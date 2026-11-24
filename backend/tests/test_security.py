@@ -9,8 +9,8 @@ from app.core.database import SessionLocal
 from app.main import app
 from app.models import Ticket
 from app.schemas import ResolutionResult, TriageResult
-from app.services.llm import LLMService
-from app.services.security import SecurityService, redact_sensitive_text
+from app.services.orchestration.llm import LLMService
+from app.services.identity.security import SecurityService, redact_sensitive_text
 from app.tools.authorization import (
     ApprovalTokenError,
     create_approval_token,

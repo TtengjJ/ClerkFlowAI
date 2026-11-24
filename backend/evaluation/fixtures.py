@@ -45,7 +45,7 @@ def order_number(case_id, slot):
 
 def prepare_case(session, case, ticket):
     from app.models import Account, KnowledgeAccess, KnowledgeDocument, Product, StoreOrder, TicketAccess
-    from app.services.embeddings import EmbeddingService
+    from app.services.knowledge.embeddings import EmbeddingService
     if not str(session.bind.url).startswith("sqlite:"):
         raise RuntimeError("Commerce evaluation fixtures must only use an isolated SQLite database")
     workspace = "eval-" + case.id.lower()

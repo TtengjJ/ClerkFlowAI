@@ -5,9 +5,9 @@ from fastapi.testclient import TestClient
 from app.core.config import Settings
 from app.main import app
 from app.schemas import ResolutionResult
-from app.services.commerce import CommerceGateway
-from app.services.llm import LLMService
-from app.services.retrieval import RetrievalService
+from app.services.shop.commerce import CommerceGateway
+from app.services.orchestration.llm import LLMService
+from app.services.knowledge.retrieval import RetrievalService
 
 
 def test_model_timeout_retries_then_uses_deterministic_fallback(monkeypatch):

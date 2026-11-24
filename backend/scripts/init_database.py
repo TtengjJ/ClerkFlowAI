@@ -4,8 +4,8 @@ from sqlalchemy import func, select
 
 from app.core.database import SessionLocal, engine, init_db
 from app.models import KnowledgeDocument, Ticket
-from app.services.seed import normalize_legacy_ticket_statuses, seed_database
-from app.services.auth import ensure_bootstrap_accounts
+from app.services.knowledge.seed import normalize_legacy_ticket_statuses, seed_database
+from app.services.identity.auth import ensure_bootstrap_accounts
 
 
 def main() -> int:

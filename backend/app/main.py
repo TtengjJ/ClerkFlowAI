@@ -16,8 +16,8 @@ from app.core.database import SessionLocal, get_db, init_db
 from app.core.observability import configure_tracing, shutdown_tracing
 from app.core.performance import PerformanceMiddleware
 from app.schemas import HealthResponse
-from app.services.seed import normalize_legacy_ticket_statuses, seed_database
-from app.services.auth import ensure_bootstrap_accounts
+from app.services.knowledge.seed import normalize_legacy_ticket_statuses, seed_database
+from app.services.identity.auth import ensure_bootstrap_accounts
 
 
 settings = get_settings()
