@@ -48,12 +48,14 @@ class CommerceGateway:
             }
         if self.settings.mcp_enabled and order_id:
             try:
+                # 优先走 MCP 读订单上下文（只读工具）
                 return await self.acall_tool(
                     "get_order_context",
                     {"order_id": order_id},
                     granted_permissions={ToolPermission.READ},
                 )
             except Exception as error:
+                # 题库第 3 题：读失败可降级保对话；必须打 tool_fallback，写退款见标就拒。
                 context = self._local_context(order_id, customer_name)
                 context["tool_fallback"] = f"MCP unavailable: {self._describe_exception(error)}"
                 context["tool_attempts"] = getattr(error, "attempts", 1)
@@ -65,6 +67,7 @@ class CommerceGateway:
                     [self._describe_exception(error)],
                 )
                 return context
+        # MCP 未开启：直接本地适配器
         return self._local_context(order_id, customer_name)
 
     async def acall_tool(
@@ -264,6 +267,7 @@ class CommerceGateway:
 
     @staticmethod
     def _local_context(order_id: str | None, customer_name: str) -> dict[str, Any]:
+        """演示用本地订单上下文：用订单号数字当种子拼字段，不是商家真实库。"""
         digits = "".join(char for char in (order_id or "1024") if char.isdigit())
         seed = int(digits[-3:] or 24)
         return {
@@ -274,7 +278,7 @@ class CommerceGateway:
             "order_amount": float(79 + seed % 260),
             "paid": True,
             "risk_flags": [] if seed % 5 else ["recent_refund"],
-            "tool_source": "mcp-local-adapter",
+            "tool_source": "mcp-local-adapter",  # 标明来源：本地适配，非 MCP 实查
             "tool_attempts": 1,
             "tool_retry_count": 0,
             "tool_errors": [],
@@ -288,6 +292,7 @@ class CommerceGateway:
         approval_token: str | None,
         idempotency_key: str | None,
     ) -> dict[str, Any]:
+        # MCP 关闭或走本地执行器时：读订单仍落到同一套演示上下文
         if tool_name == "get_order_context":
             return self._local_context(arguments["order_id"], "")
 

@@ -1,12 +1,8 @@
-"""客服 Agent 工作流的「跑图 + 落库」层。
+"""客服 Agent 工作流的「跑图 + 落库」层（题库第 1 / 4 / 5 题）。
 
-跟 question_routing.py 的分工：
-  - question_routing：这一轮客户提问走自动回复还是转人工（对外结果）
-  - 本文件：真正拉起 LangGraph、落 Checkpoint、写 ticket.assessment、挂审批单
-
-核心入口就两个：
-  - analyze()              ：从头（或续跑 running 断点）跑一轮分析
-  - resume_after_approval()：人工点了同意/驳回后，把图从中断处唤醒继续跑
+分工：question_routing=对外路由；本文件=拉起图、Checkpoint、assessment、审批单。
+入口：analyze() 开局/续跑；resume_after_approval() 同 thread 从 interrupt 唤醒。
+三路径不混：追问→换 thread 整图重开；等审批→原 thread resume；running→同号续跑。
 """
 from datetime import datetime, timezone
 from time import perf_counter

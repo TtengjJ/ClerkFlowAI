@@ -1,4 +1,8 @@
-"""Deterministic checks for facts/actions a draft is not allowed to invent."""
+"""出站事实校验（题库第 5 题）：话能不能说，不等人批之后才做。
+
+质检阶段与发送前都会调 check_draft_facts：对照订单号、工具执行记录、引用等，
+拦「没做过却说已退款」「无单却说已核验」；金额认 policy.max_refund（工单/实付），不认口述。
+"""
 
 import re
 
@@ -41,13 +45,14 @@ def extract_order_identifier(message: str) -> str | None:
 
 
 def check_draft_facts(ticket: dict, context: dict, policy: dict, resolution: dict, citations: list[dict] | None = None) -> dict[str, bool]:
+    """确定性事实门：返回各项 bool；全 True 才允许出站/过质检。"""
     draft = resolution.get("draft_response", "")
     unavailable = context.get("context_available") is False
     order_ids = re.findall(r"(?<![A-Za-z0-9_-])ORD-[A-Za-z0-9_-]+", draft)
     expected_order = ticket.get("order_id") or context.get("order_id")
     amount = resolution.get("refund_amount")
     limit = policy.get("max_refund")
-    # Creating an analysis does not contact carriers, verify photos, or execute money tools.
+    # 分析本身不会真正联系承运商/退款；草稿里写「已退款」必须有 completed 写工具记录支撑
     execution_claims = re.findall(
         r"(已经|已为您|已帮您|已替您|我们已(?:经)?)(?:为您|帮您|替您)?(发起(?:优先)?(?:催单|调查)|发放|补发|退款|退回|联系承运商|核实.{0,4}照片|确认.{0,4}破损)",
         draft,

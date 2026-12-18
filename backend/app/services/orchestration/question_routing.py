@@ -147,8 +147,7 @@ async def answer_question(session, ticket, row):
         append_reply(ticket, "您好，抱歉没能直接解决您的问题，已为您转接人工客服。您可以继续在这里补充情况，无需重复提交。")
         row.steps = [{"agent": "异常降级", "duration_ms": round((perf_counter() - timer) * 1000, 3), "status": "failed", "summary": "自动处理失败，保留对话并转人工"}]
 
-        # 若 workflow 中途留了 checkpoint：把已经跑完的步骤拼到 steps 前面，并把 checkpoint 标成 superseded
-        # （下次不会从断点续跑这次失败的图，避免带着坏状态重试）
+        # 题库第 3 题：作废坏断点（superseded），禁止假成功续跑
         checkpoint = session.scalar(select(WorkflowCheckpoint).where(WorkflowCheckpoint.ticket_id == ticket.id))
         if checkpoint:
             completed_steps = (checkpoint.state or {}).get("audit", [])

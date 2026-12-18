@@ -1,3 +1,9 @@
+"""RQ 入队与进度快照（题库第 6 题）。
+
+单队列 resolveai；三类：agent_analysis / knowledge_import / batch_evaluation。
+入队失败（Redis 挂）直接报错；Job 真相在 Redis，TTL 过期后 GET → NotFound，业务仍以 PG 为准。
+超时靠 Job timeout 杀任务 → failed；进度写在 job.meta（progress/stage/message）。
+"""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -17,11 +23,11 @@ TERMINAL_TASK_STATUSES = {"finished", "failed", "stopped", "canceled"}
 
 
 class TaskQueueUnavailableError(RuntimeError):
-    """Raised when asynchronous jobs are disabled or Redis cannot be reached."""
+    """后台任务关闭或 Redis 不可达。"""
 
 
 class BackgroundTaskNotFoundError(LookupError):
-    """Raised when an RQ job ID is unknown or has expired."""
+    """Job ID 未知或已过 TTL。"""
 
 
 def _iso_or_none(value: datetime | None) -> str | None:

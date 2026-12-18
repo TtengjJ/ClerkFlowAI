@@ -30,13 +30,14 @@ class Settings(BaseSettings):
     deepseek_model: str = "deepseek-v4-pro"
     deepseek_fast_model: str = "deepseek-flash"
     noncritical_model_stages: str = "triage,rewrite"
+    # —— 模型 / 工具兜底（题库第 3 题）——
     model_timeout_seconds: float = Field(default=20.0, gt=0, le=120)
     model_max_retries: int = Field(default=2, ge=0, le=5)
-    tool_timeout_seconds: float = Field(default=5.0, gt=0, le=60)
+    tool_timeout_seconds: float = Field(default=5.0, gt=0, le=60)  # MCP 读/写超时约 5s
     tool_max_retries: int = Field(default=2, ge=0, le=5)
     retry_backoff_seconds: float = Field(default=0.2, ge=0, le=5)
     rag_min_score: float = Field(default=0.15, ge=0, le=1)
-    quality_max_regenerations: int = Field(default=1, ge=0, le=3)
+    quality_max_regenerations: int = Field(default=1, ge=0, le=3)  # 质检回灌方案默认再生成 1 次
     failure_escalation_threshold: int = Field(default=2, ge=1, le=10)
     embedding_dimensions: int = Field(default=256, ge=64, le=2000)
     embedding_provider: Literal["auto", "local", "fastembed", "openai"] = "auto"
@@ -70,13 +71,14 @@ class Settings(BaseSettings):
     otel_sample_ratio: float = Field(default=1.0, ge=0, le=1)
     otel_console_exporter: bool = False
     otel_ui_url: str = "http://localhost:16686"
-    async_tasks_enabled: bool = False
+    # —— RQ 后台任务（题库第 6 题）：主问答仍同步，长任务进队列 ——
+    async_tasks_enabled: bool = False  # ASYNC_TASKS_ENABLED
     redis_url: str = "redis://127.0.0.1:6379/0"
     task_queue_name: str = "resolveai"
-    task_default_timeout_seconds: int = Field(default=900, ge=30, le=7200)
-    task_evaluation_timeout_seconds: int = Field(default=1800, ge=60, le=7200)
-    task_result_ttl_seconds: int = Field(default=86400, ge=300, le=604800)
-    task_failure_ttl_seconds: int = Field(default=86400, ge=300, le=604800)
+    task_default_timeout_seconds: int = Field(default=900, ge=30, le=7200)  # 默认 15min
+    task_evaluation_timeout_seconds: int = Field(default=1800, ge=60, le=7200)  # 批量评测 30min
+    task_result_ttl_seconds: int = Field(default=86400, ge=300, le=604800)  # 成功结果 TTL 24h
+    task_failure_ttl_seconds: int = Field(default=86400, ge=300, le=604800)  # 失败结果 TTL 24h
     task_evaluation_output_dir: str = str(BACKEND_DIR / "evaluation" / "reports" / "tasks")
     database_url: str = "sqlite:///./resolveai.db"
     cors_origins: str = "http://localhost:3000"

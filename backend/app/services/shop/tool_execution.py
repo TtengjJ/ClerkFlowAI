@@ -1,3 +1,8 @@
+"""写工具落地：审批后 API 执行，不是模型直接调（题库第 2 / 5 题）。
+
+流程：校验参数 → 幂等键查重 → 必须已审批 → 范围/金额校验 → 调 MCP → 落 tool_executions。
+重复请求：键命中 + request_hash 一致 + status=completed → 回放历史 result（replayed=True）。
+"""
 from typing import Any
 
 from opentelemetry.trace import SpanKind, Status, StatusCode
@@ -105,6 +110,7 @@ class ToolExecutionService:
         arguments: dict[str, Any],
         idempotency_key: str,
     ) -> tuple[ToolExecution, bool]:
+        # 返回 (execution, replayed)：replayed 仅响应字段，不落表
         definition, validated = validate_tool_call(
             tool_name,
             arguments,
@@ -113,6 +119,8 @@ class ToolExecutionService:
         if definition.kind != ToolKind.WRITE:
             raise ToolPermissionError(f"查询工具 {tool_name!r} 不能通过写操作接口执行")
 
+        # 幂等键：调用方传入，当查重主键；键本身不编码金额
+        # 请求摘要：服务端对校验后参数做哈希，防同键改参
         request_hash = canonical_argument_hash(
             {"ticket_id": ticket.id, "tool_name": tool_name, "arguments": validated}
         )
@@ -129,6 +137,7 @@ class ToolExecutionService:
             raise ApprovalRequiredError("写操作必须先由人工审批通过")
 
         self._validate_business_scope(ticket, approval, tool_name, validated)
+        # 同一审批 + 同一写工具只成功落地一次；换键同参仍可回放
         approval_execution = self.session.scalar(
             select(ToolExecution).where(
                 ToolExecution.approval_id == approval.id,
@@ -153,7 +162,7 @@ class ToolExecutionService:
         )
         self.session.add(execution)
         try:
-            self.session.commit()
+            self.session.commit()  # 先落库再调下游，并发撞唯一键则 rollback 再查
         except IntegrityError:
             self.session.rollback()
             existing = self.session.scalar(
@@ -188,6 +197,7 @@ class ToolExecutionService:
                 idempotency_key=idempotency_key,
             )
         except Exception as error:
+            # 写失败只记 failed，绝不装成 completed（题库第 3 题）
             execution.status = "failed"
             execution.error = f"{type(error).__name__}: {error}"[:1000]
             attempts = int(getattr(error, "attempts", 1))
@@ -231,6 +241,7 @@ class ToolExecutionService:
         existing: ToolExecution,
         request_hash: str,
     ) -> tuple[ToolExecution, bool]:
+        """键命中：摘要相同且已完成 → 回放；否则 409。"""
         if existing.request_hash != request_hash:
             raise IdempotencyConflictError("该幂等键已被其他工具调用或不同参数占用")
         if existing.status != "completed":
@@ -246,6 +257,7 @@ class ToolExecutionService:
         tool_name: str,
         arguments: dict[str, Any],
     ) -> None:
+        """执行前范围闸：订单/客户一致；金额 ≤ 审批额且 ≤ 已核验实付；降级单禁退款。"""
         if tool_name != "execute_refund":
             if "关怀券" not in approval.action:
                 raise ToolBusinessRuleError("该审批没有授权发放关怀券")
@@ -265,6 +277,7 @@ class ToolExecutionService:
         if arguments["amount"] > approval.amount:
             raise ToolBusinessRuleError("退款金额不能超过人工审批金额")
         context = (ticket.assessment or {}).get("customer_context", {})
+        # tool_fallback / 未付款 → 绝不能当打款依据（题库第 3 / 5 题）
         if context.get("context_available") is False or context.get("tool_fallback") or context.get("paid") is False:
             raise ToolBusinessRuleError("退款必须依据有效的已付款订单上下文，不能使用故障降级结果")
         paid_amount = context.get("order_amount")

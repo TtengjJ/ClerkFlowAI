@@ -1,13 +1,8 @@
-"""客服多智能体图：节点怎么跑、边怎么连，都在这儿。
+"""客服多智能体图（题库第 1 / 3 / 5 题）：七节点流水线 + 共享 SupportState。
 
-跟 workflow.py 的分工：
-  - 本文件：真正的 Agent 逻辑（分诊 → 并行检索/上下文 → 政策 → 方案 ↔ 质检 → 审批门）
-  - workflow.py：组初始 state、挂 checkpoint、审批后 resume、结果落库
-
-读图时记住三句话：
-  1) 规则和守卫压过 LLM——能确定性回答就不让模型自由发挥
-  2) knowledge / customer 可以并行，policy 等两边都到齐再开干
-  3) 高风险动作用 interrupt 卡住，等人点同意/驳回再继续
+分工：本文件=节点逻辑与拓扑；workflow.py=组 state、挂 checkpoint、审批 resume、落库。
+拓扑：分诊 → 知识∥订单 → 政策(纯规则) → 方案(守卫链优先) ↔ 质检 → 审批门(interrupt)。
+要点：规则压过 LLM；并行汇合在政策；must_review 强制覆盖模型；质检有限回灌。
 """
 from time import perf_counter
 from typing import Any
@@ -330,6 +325,7 @@ def build_support_graph(
         from app.services.shop.shop_assistant import handoff_reasons
         reasons = handoff_reasons(state["ticket"], state.get("conversation", []), context)
         policy = {
+            # 退款上限：工单金额优先，否则订单实付（题库第 5 题：金额认订单不认嘴）
             "max_refund": amount,
             "auto_approval_limit": 100.0,
             "risk_flags": risk_flags,

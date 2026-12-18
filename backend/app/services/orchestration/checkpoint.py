@@ -1,3 +1,10 @@
+"""双层 Checkpoint（题库第 4 题）。
+
+引擎层 langgraph_checkpoints(+writes)：框架断点存档，审批 interrupt 后同 thread 续跑。
+业务层 workflow_checkpoints：当前节点、可读 state 摘要——人看「卡在哪」、追问好作废。
+联系：引擎 put() 落盘时顺带 _update_workflow_summary 刷新业务行；续跑靠引擎，治理靠业务。
+隔离：thread_id = 工单号 + 随机串；一工单一行业务摘要，指向当前会话号。
+"""
 import json
 from collections.abc import AsyncIterator, Iterator, Sequence
 from typing import Any
@@ -44,7 +51,7 @@ STATE_KEYS = {
 
 
 class SQLAlchemyCheckpointSaver(BaseCheckpointSaver):
-    """LangGraph checkpointer shared by PostgreSQL and the SQLite test mode."""
+    """引擎层存档：按 thread_id 读写 LangGraph 断点；put 时同步刷业务摘要。"""
 
     def get_tuple(self, config: RunnableConfig) -> CheckpointTuple | None:
         configurable = config["configurable"]
@@ -326,6 +333,7 @@ class SQLAlchemyCheckpointSaver(BaseCheckpointSaver):
         checkpoint: Checkpoint,
         metadata: CheckpointMetadata,
     ) -> None:
+        """把引擎 channel_values 投影到 workflow_checkpoints（一工单一行可读摘要）。"""
         values = checkpoint.get("channel_values", {})
         state = {
             key: _json_safe(value)
@@ -334,6 +342,7 @@ class SQLAlchemyCheckpointSaver(BaseCheckpointSaver):
         }
         ticket = state.get("ticket") or {}
         ticket_id = ticket.get("id")
+        # 优先按 thread_id；追问换号后旧 thread 仍可通过 ticket_id 找到同一行再翻新
         workflow = session.scalar(
             select(WorkflowCheckpoint).where(
                 WorkflowCheckpoint.thread_id == thread_id
