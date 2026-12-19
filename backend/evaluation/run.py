@@ -1,3 +1,10 @@
+"""120 条合成回归入口。
+
+默认 agent_mode=demo + 独立 SQLite，可进 CI：python -m evaluation.run --fail-under 90
+门槛盯草稿流程达标率（end_to_end_completion_rate），≠ 线上解决率、≠ DeepSeek 真模型分。
+默认数据集与 commerce120.manifest.json 指纹对齐：改用例/夹具刷分会直接拒绝。
+DeepSeek 需 --provider deepseek --allow-paid-api，与 CI 规则基线分表汇报。
+"""
 from __future__ import annotations
 
 import argparse
@@ -685,6 +692,7 @@ def main(argv: list[str] | None = None) -> int:
     all_cases = load_cases(args.dataset)
     dataset_sha256 = sha256(args.dataset.read_bytes()).hexdigest()
     validate_dataset(all_cases, holdout=args.holdout)
+    # 固定清单 + SHA 指纹：dataset / fixture / 夹具实现三者任一变动 → 拒绝跑分
     frozen_manifest = None
     if args.dataset.resolve() == DEFAULT_DATASET.resolve():
         from evaluation.fixtures import fixture_snapshot

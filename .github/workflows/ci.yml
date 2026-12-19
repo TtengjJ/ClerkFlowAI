@@ -28,6 +28,7 @@ jobs:
           python -m pip_audit -r requirements.lock
       - name: Run unit, integration, and end-to-end tests
         run: python -m pytest -q
+      # Demo/规则基线 + 独立 SQLite；门槛=草稿流程达标率≥90%
       - name: Run 120-case Agent evaluation
         run: python -m evaluation.run --fail-under 90
       - name: Upload evaluation report
