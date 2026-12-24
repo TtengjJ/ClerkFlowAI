@@ -1,4 +1,4 @@
-"""客服 Agent 工作流的「跑图 + 落库」层（题库第 1 / 4 / 5 题）。
+"""客服 Agent 工作流的跑图 + 落库层。
 
 分工：question_routing=对外路由；本文件=拉起图、Checkpoint、assessment、审批单。
 入口：analyze() 开局/续跑；resume_after_approval() 同 thread 从 interrupt 唤醒。

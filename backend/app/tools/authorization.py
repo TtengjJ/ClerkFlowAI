@@ -13,7 +13,7 @@ class ApprovalTokenError(ValueError):
 def canonical_argument_hash(arguments: dict[str, Any]) -> str:
     """请求摘要：排序紧凑 JSON → sha256。
 
-    写工具幂等（题库第 2 题）用它验「同幂等键是否同一笔业务」：
+    写工具幂等用它验「同幂等键是否同一笔业务」：
     服务端对 {ticket_id, tool_name, arguments} 做哈希存入 request_hash；
     键命中但摘要不同 → 409 冲突，防止同键改金额。
     """

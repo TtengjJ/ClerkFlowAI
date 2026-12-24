@@ -1,11 +1,10 @@
 """SupportState：七节点共享的图状态。
 
-面试要点（题库第 4 题 · 并行归并）：
   - 知识支路写 citations / rag_status / manual_faq
   - 订单支路写 customer_context
   - audit / errors / failures / model_trace 用 Annotated[..., add] 拼接累加，
     两边并行事件都保留，不会后写盖前写
-  - 其余 dict 字段后写覆盖（同支路内更新），汇合点是 policy_agent
+  - 其余 dict 字段后写覆盖，汇合点是 policy_agent
 """
 from operator import add
 from typing import Annotated, Any, TypedDict

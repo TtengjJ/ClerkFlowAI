@@ -1,4 +1,4 @@
-"""双层 Checkpoint（题库第 4 题）。
+"""双层 Checkpoint。
 
 引擎层 langgraph_checkpoints(+writes)：框架断点存档，审批 interrupt 后同 thread 续跑。
 业务层 workflow_checkpoints：当前节点、可读 state 摘要——人看「卡在哪」、追问好作废。

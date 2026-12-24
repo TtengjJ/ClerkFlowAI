@@ -288,7 +288,7 @@ async def execute_ticket_write_tool(
     payload: ToolExecutionRequest,
     session: Session = Depends(get_db),
 ) -> ToolExecutionOut:
-    """审批后坐席/前端调的写工具 API（题库第 2 题）——不是大模型直接调。
+    """审批后坐席/前端调的写工具 API。
 
     失败映射：缺审批/权限 403；幂等冲突/业务范围 409；下游执行失败 502。
     响应里的 replayed 表示回放历史结果，未再次调用 MCP。

@@ -1,4 +1,4 @@
-"""写工具落地：审批后 API 执行，不是模型直接调（题库第 2 / 5 题）。
+"""写工具落地：审批后 API 执行。
 
 流程：校验参数 → 幂等键查重 → 必须已审批 → 范围/金额校验 → 调 MCP → 落 tool_executions。
 重复请求：键命中 + request_hash 一致 + status=completed → 回放历史 result（replayed=True）。
@@ -197,7 +197,7 @@ class ToolExecutionService:
                 idempotency_key=idempotency_key,
             )
         except Exception as error:
-            # 写失败只记 failed，绝不装成 completed（题库第 3 题）
+            # 写失败只记 failed，绝不装成 completed
             execution.status = "failed"
             execution.error = f"{type(error).__name__}: {error}"[:1000]
             attempts = int(getattr(error, "attempts", 1))
@@ -277,7 +277,7 @@ class ToolExecutionService:
         if arguments["amount"] > approval.amount:
             raise ToolBusinessRuleError("退款金额不能超过人工审批金额")
         context = (ticket.assessment or {}).get("customer_context", {})
-        # tool_fallback / 未付款 → 绝不能当打款依据（题库第 3 / 5 题）
+        # tool_fallback / 未付款 → 绝不能当打款依据
         if context.get("context_available") is False or context.get("tool_fallback") or context.get("paid") is False:
             raise ToolBusinessRuleError("退款必须依据有效的已付款订单上下文，不能使用故障降级结果")
         paid_amount = context.get("order_amount")

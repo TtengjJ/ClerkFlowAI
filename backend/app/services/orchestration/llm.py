@@ -194,7 +194,7 @@ class LLMService:
         system_prompt: str,
         user_prompt: str,
     ) -> T | None:
-        """模型有限重试；耗尽返回 None 并标 fallback=True（题库第 3 题）。
+        """模型有限重试；耗尽返回 None 并标 fallback=True。
 
         调用方拿到 None 后走确定性话术 + 置信度扣分，绝不假装模型成功。
         """

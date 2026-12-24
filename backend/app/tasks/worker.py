@@ -1,4 +1,4 @@
-"""RQ Worker 入口（题库第 6 题）：消费队列 resolveai。
+"""RQ Worker 入口：消费队列 resolveai。
 
 Compose restart + 健康检查；崩溃后新 Worker 只吃未开始任务，执行中 Job 不承诺续跑。
 """

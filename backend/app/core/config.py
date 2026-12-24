@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     deepseek_model: str = "deepseek-v4-pro"
     deepseek_fast_model: str = "deepseek-flash"
     noncritical_model_stages: str = "triage,rewrite"
-    # —— 模型 / 工具兜底（题库第 3 题）——
+    # —— 模型 / 工具兜底——
     model_timeout_seconds: float = Field(default=20.0, gt=0, le=120)
     model_max_retries: int = Field(default=2, ge=0, le=5)
     tool_timeout_seconds: float = Field(default=5.0, gt=0, le=60)  # MCP 读/写超时约 5s
@@ -71,7 +71,7 @@ class Settings(BaseSettings):
     otel_sample_ratio: float = Field(default=1.0, ge=0, le=1)
     otel_console_exporter: bool = False
     otel_ui_url: str = "http://localhost:16686"
-    # —— RQ 后台任务（题库第 6 题）：主问答仍同步，长任务进队列 ——
+    # —— RQ 后台任务：主问答仍同步，长任务进队列 ——
     async_tasks_enabled: bool = False  # ASYNC_TASKS_ENABLED
     redis_url: str = "redis://127.0.0.1:6379/0"
     task_queue_name: str = "resolveai"

@@ -1,4 +1,4 @@
-"""三类 RQ Job 实现（题库第 6 题）：agent_analysis / knowledge_import / batch_evaluation。
+"""三类 RQ Job 实现：agent_analysis / knowledge_import / batch_evaluation。
 
 进度经 update_current_task 写 job.meta；异常走 _fail → 任务标 failed，可 SSE/GET 感知。
 """

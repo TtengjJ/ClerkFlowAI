@@ -1,4 +1,4 @@
-"""RQ 入队与进度快照（题库第 6 题）。
+"""RQ 入队与进度快照。
 
 单队列 resolveai；三类：agent_analysis / knowledge_import / batch_evaluation。
 入队失败（Redis 挂）直接报错；Job 真相在 Redis，TTL 过期后 GET → NotFound，业务仍以 PG 为准。

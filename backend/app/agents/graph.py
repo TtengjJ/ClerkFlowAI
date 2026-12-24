@@ -1,4 +1,4 @@
-"""客服多智能体图（题库第 1 / 3 / 5 题）：七节点流水线 + 共享 SupportState。
+"""客服多智能体图：七节点流水线 + 共享 SupportState。
 
 分工：本文件=节点逻辑与拓扑；workflow.py=组 state、挂 checkpoint、审批 resume、落库。
 拓扑：分诊 → 知识∥订单 → 政策(纯规则) → 方案(守卫链优先) ↔ 质检 → 审批门(interrupt)。
@@ -129,6 +129,9 @@ def build_support_graph(
                     "retry_count": model_metadata.get("retry_count", 0),
                 }
             )
+        # 只返回本节点写过的字段；LangGraph 会 merge 进 SupportState。
+        # model_trace / failures / audit 在 state 里是 Annotated[..., add]，
+        # 所以这里给「单元素列表」，并行汇合时两边事件都会留下，不会互相覆盖。
         return {
             "ticket": ticket,
             "triage": triage,
@@ -157,7 +160,7 @@ def build_support_graph(
 
         优先级大致是：活动标题 FAQ > 手动 FAQ > 普通向量检索。
         命中可靠依据会把 rag_status.reliable 置 True；否则记 RAG_NO_RELIABLE_RESULT，
-        后面 resolution 会拒答或转人工，不拿「半吊子检索」硬编结论。
+        后面 resolution 会拒答或转人工。
         """
         started = perf_counter()
         ticket = state["ticket"]
@@ -214,6 +217,8 @@ def build_support_graph(
                                   "semantic_reliable": rag_status["reliable"], "semantic_top_score": rag_status.get("top_score"),
                                   "failure_reason": None}
         failures = []
+        # 不可靠不等于本节点崩溃：先记 failure，让审批门按累计失败数升级；
+        # 真正「拒答」发生在 resolution（见 RAG 不可靠分支），避免半吊子结论出站。
         if not rag_status["reliable"]:
             failures.append(
                 {
@@ -317,8 +322,11 @@ def build_support_graph(
         ticket_amount = state["ticket"].get("amount")
         amount = float(ticket_amount if ticket_amount is not None else (context.get("order_amount") or 0))
         risk_flags = context.get("risk_flags", [])
+        # financial_action：本轮话术是否在要钱；must_review 用「有效动作」判断，
+        # financial_action_requested 则保留原始意图（方案/质检还要读这个字段）。
         financial_action = requests_money_operation(state["ticket"])
-        # 这单已经成功做过钱款类操作、且本轮话术不再要钱 → 别再当「新的财务动作」反复卡审
+        # 坑：续跑场景里 completed_operations 已有成功退款，客户只是追问进度——
+        # 若仍按「财务动作」卡审，会反复进审批门。已完成且本轮不再要钱 → 降噪。
         if state["ticket"].get("completed_operations") and not requests_money_operation(state["ticket"]):
             financial_action = False
         security_assessment = state.get("security", {})
@@ -331,6 +339,7 @@ def build_support_graph(
             "risk_flags": risk_flags,
             "eligible": context.get("paid", False),
             # 任一命中就得人工看：转人工理由 / 已在 handoff / 大额或带风险的钱款操作 / 安全要求复核
+            # 注意：must_review 是「硬闸」——后面 resolution 就算模型写 requires_approval=False 也会被盖回去
             "must_review": (
                 bool(reasons)
                 or bool(state["ticket"].get("handoff_active"))
@@ -338,6 +347,7 @@ def build_support_graph(
                 or bool(security_assessment.get("requires_human_review"))
             ),
             "security_reasons": security_assessment.get("reasons", []),
+            # 有意再算一次原始值，不复用上面被降噪过的 financial_action
             "financial_action_requested": requests_money_operation(state["ticket"]),
             "context_available": context.get("context_available", True),
             "handoff_reasons": reasons,
@@ -372,8 +382,12 @@ def build_support_graph(
         让重生成知道上次栽在哪几项检查上。
         """
         started = perf_counter()
+        # 每次进入本节点都 +1（含质检打回）。quality 用 attempt > max 判定是否耗尽，
+        # 默认 max=1 → 首次生成失败可再试 1 次，第二次仍挂就升级，避免死循环烧 token。
         attempt = int(state.get("generation_attempt", 0)) + 1
         failures = []
+        # 下面分支可能改写 citations / customer_context（例如 FAQ 覆盖语义检索结果）；
+        # 先拷引用，最后统一写回，避免污染「知识节点」原始召回以外的旁路逻辑。
         response_citations = state.get("citations", [])
         security_assessment = state.get("security", {})
         response_context = state["customer_context"]
@@ -617,7 +631,8 @@ def build_support_graph(
             for item in citations
         )
         # 配置好的、校验过的 FAQ 可以很短也算完整答案；
-        # 这个豁免不给随便生成的短草稿——否则模型写两句也能混过去。
+        # 豁免条件很严：路由必须是 promotions/faq，且草稿必须是 snippet 的原文包装
+        # （== direct_faq_reply(...)）。模型自己写的短句拿不到这个豁免。
         verified_faq_answer = (
             state.get("customer_context", {}).get("assistant_route") in {"promotions", "faq"}
             and citations_valid and len(citations) == 1
@@ -631,7 +646,7 @@ def build_support_graph(
                     or resolution.get("security_blocked")),
             "has_clear_action": bool(resolution.get("recommended_action")),
             "has_customer_response": verified_faq_answer or len(resolution.get("draft_response", "")) >= 20,
-            # 政策说必须审，方案却没标 requires_approval → 不合格
+            # 政策说必须审，方案却没标 requires_approval → 不合格（防模型偷偷绕过 must_review）
             "approval_rule_respected": (
                 not state["policy"].get("must_review") or resolution.get("requires_approval")
             ),
@@ -641,11 +656,12 @@ def build_support_graph(
                 or bool(resolution.get("security_blocked"))
             ),
         }
-        # 金额、订单号、引用一致性等硬事实再扫一遍
+        # 金额、订单号、引用一致性等硬事实再扫一遍（与上面「结构检查」互补）
         checks.update(check_draft_facts(state["ticket"], state["customer_context"], state["policy"], resolution, citations))
         passed = all(checks.values())
         failed_checks = [name for name, passed_check in checks.items() if not passed_check]
         attempt = int(state.get("generation_attempt", 1))
+        # 注意是 > 不是 >=：max=1 时，第 1 次失败会回灌；第 2 次仍失败才 exhausted。
         exhausted = (
             not passed
             and attempt > settings.quality_max_regenerations
@@ -719,15 +735,20 @@ def build_support_graph(
         interrupt 之后，workflow.resume_after_approval 用 Command(resume=...) 把决定塞回来。
         """
         started = perf_counter()
+        # 目录/物流等场景本来就不依赖政策文档；RAG_NO_RELIABLE_RESULT 若算进失败数，
+        # 会把本可自动放行的咨询误打进人工门。其它 failure（模型 fallback、质检挂等）照旧累计。
         failures = [f for f in state.get("failures", []) if not (
             f.get("code") == "RAG_NO_RELIABLE_RESULT" and state.get("customer_context", {}).get("assistant_route") in {"catalog", "logistics", "service_scope", "promotions"})]
         failure_count = len(failures)
+        # 两条进门路径：方案自己标了要审，或「软失败」堆到阈值（兜底升级，防一路 degraded 仍自动出站）
         pending = bool(
             state["resolution"].get("requires_approval")
             or failure_count >= settings.failure_escalation_threshold
         )
         if pending:
-            # 图在这里挂起；返回值 decision 要等人工审批 resume 之后才有
+            # LangGraph 语义：interrupt() 抛出特殊中断，checkpointer 把图停在此节点；
+            # workflow.resume_after_approval 用 Command(resume=decision) 把返回值填进这里。
+            # 坑：没有 checkpointer 时 interrupt 无法真正挂起——生产/测试都必须把 checkpointer 编进 compile。
             decision = interrupt(
                 {
                     "type": "human_approval_required",
@@ -739,6 +760,7 @@ def build_support_graph(
                     "failure_reasons": failures,
                 }
             )
+            # resume 载荷约定：{"decision": "approve"|"reject", ...}；其它形态一律当驳回
             approved = isinstance(decision, dict) and decision.get("decision") == "approve"
             gate_state = "approved" if approved else "rejected"
             summary = "人工已批准高风险动作" if approved else "人工已驳回高风险动作"
@@ -763,7 +785,11 @@ def build_support_graph(
         }
 
     def route_after_quality(state: SupportState) -> str:
-        """质检后的岔路：过了或已升级 → 审批门；否则打回方案再生成一版。"""
+        """质检后的岔路：过了或已升级 → 审批门；否则打回方案再生成一版。
+
+        escalated 也进审批门（不是 END）：升级后的方案仍带 requires_approval=True，
+        需要走同一套 gate 审计/落库路径，而不是悄悄结束。
+        """
         quality = state.get("quality", {})
         if quality.get("passed") or quality.get("escalated"):
             return "approval_gate"
@@ -773,6 +799,7 @@ def build_support_graph(
     # 拓扑：START → 分诊 → (知识 ∥ 客户) → 政策 → 方案 ↔ 质检 → 审批 → END
     # ------------------------------------------------------------------
     builder = StateGraph(SupportState)
+    # traced_agent_node：包一层 OpenTelemetry span，不改业务逻辑；排障时看节点耗时/异常用
     builder.add_node("triage_agent", traced_agent_node("triage_agent", triage_agent))
     builder.add_node("knowledge_agent", traced_agent_node("knowledge_agent", knowledge_agent))
     builder.add_node("customer_agent", traced_agent_node("customer_agent", customer_agent))
@@ -785,13 +812,16 @@ def build_support_graph(
 
     builder.add_edge(START, "triage_agent")
     # Fan-out：检索和业务上下文互不依赖，可以并行，省一轮等待
+    # （代价：两边绝不能共用一个 SQLAlchemy Session，见 knowledge/customer 节点）
     builder.add_edge("triage_agent", "knowledge_agent")
     builder.add_edge("triage_agent", "customer_agent")
     # Fan-in：政策要两边都齐了才算——缺订单或缺依据都会影响 must_review
+    # 写法 ["a","b"]→c 是 LangGraph 的汇合语义：两节点都完成才触发 policy
     builder.add_edge(["knowledge_agent", "customer_agent"], "policy_agent")
     builder.add_edge("policy_agent", "resolution_agent")
     builder.add_edge("resolution_agent", "quality_agent")
     # 条件边：质检不过就绕回方案；过了或升级就进门控
+    # path_map 把路由函数返回的字符串钉死到节点名，改名时这里和 route_after_quality 要一起改
     builder.add_conditional_edges(
         "quality_agent",
         route_after_quality,
@@ -801,10 +831,16 @@ def build_support_graph(
         },
     )
     builder.add_edge("approval_gate", END)
+    # checkpointer 负责：线程级状态持久化 + interrupt 后可 resume；为 None 时审批门无法真正挂起
     return builder.compile(checkpointer=checkpointer)
 
 
 def graph_topology() -> list[dict[str, str]]:
+    """给前端/文档用的「可读拓扑」边列表，不是运行时真图。
+
+    与上面 builder 边大致对应；质检→方案那条带「最多重试一次」是产品文案，
+    实际次数看 settings.quality_max_regenerations，改配置后这里文案可能过期。
+    """
     return [
         {"from": "START", "to": "分诊 Agent"},
         {"from": "分诊 Agent", "to": "知识检索 Agent"},
